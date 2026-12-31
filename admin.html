@@ -1,40 +1,225 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Private Connect | Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./config.js"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0f172a;color:#f8fafc;font:16px Arial,sans-serif}
-header{padding:22px 6%;background:#1e293b;color:#c4b5fd;font-size:22px;font-weight:bold}
+body{margin:0;background:#0f172a;color:#f8fafc;font:15px Arial,sans-serif}
+header{padding:20px 6%;background:#1e293b;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:22px;font-weight:bold;color:#c4b5fd}
 main{max-width:1000px;margin:auto;padding:30px 5%}
-section{background:#1e293b;border:1px solid #334155;border-radius:18px;padding:24px;margin:20px 0}
-p,small{color:#cbd5e1}
+p,small{color:#aebbd0;line-height:1.6}
+section{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:24px;margin:20px 0}
 input,button{font:inherit;padding:13px;border-radius:10px}
 input{width:100%;background:#0f172a;border:1px solid #475569;color:white}
-button{margin-top:12px;background:#8b5cf6;color:white;border:0}
-button:disabled{opacity:.5}
+button{background:#8b5cf6;color:white;border:0;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.add-btn{width:100%;margin-top:12px}
+.member{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 0;border-bottom:1px solid #334155;flex-wrap:wrap}
+.member:last-child{border:0}
+.email{font-weight:bold;overflow-wrap:anywhere}
+.status{font-size:12px;padding:6px 10px;border-radius:20px;background:#334155;color:#c4b5fd}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{margin:0;padding:9px 12px}
+.remove{background:#be3b52}
+#notice{margin-top:14px;overflow-wrap:anywhere}
+#members{margin-top:12px}
+.logout{background:#475569}
+@media(max-width:600px){header{padding:18px 5%}.brand{font-size:18px}main{padding:20px 4%}section{padding:18px}}
 </style>
 </head>
 <body>
-<header>Private Connect · Admin</header>
+<header>
+<div class="brand">Private Connect · Admin</div>
+<button class="logout" onclick="logout()">Sign out</button>
+</header>
+
 <main>
 <h1>Admin Dashboard</h1>
-<p>Manage your private workspace.</p>
+<p>Manage approved members and their workspace access.</p>
+
 <section>
 <h2>Add Member</h2>
-<input type="email" placeholder="member@gmail.com" disabled>
-<button disabled>Add Member</button>
+<p>Enter the member's Gmail address to grant access.</p>
+<input id="memberEmail" type="email" placeholder="member@gmail.com">
+<button class="add-btn" id="addBtn" onclick="addMember()">Add Member</button>
+<div id="notice"></div>
 </section>
+
 <section>
 <h2>Approved Members</h2>
-<small>Member list will appear here.</small>
-</section>
-<section>
-<h2>Workspace</h2>
-<p>Chat and file sharing — coming soon.</p>
+<p>Manage access, block or unblock members, or remove them.</p>
+<div id="members">Loading members...</div>
 </section>
 </main>
+
+<script>
+const ADMIN_EMAIL = "umair32005@gmail.com";
+const notice = document.getElementById("notice");
+const membersBox = document.getElementById("members");
+
+function message(text,color="#c4b5fd"){
+  notice.textContent = text;
+  notice.style.color = color;
+}
+
+async function verifyAdmin(){
+  const {data:{session},error} = await supabaseClient.auth.getSession();
+
+  if(error || !session){
+    window.location.replace("./index.html");
+    return false;
+  }
+
+  if((session.user.email || "").toLowerCase() !== ADMIN_EMAIL){
+    await supabaseClient.auth.signOut();
+    window.location.replace("./index.html");
+    return false;
+  }
+
+  await loadMembers();
+  return true;
+}
+
+async function loadMembers(){
+  membersBox.textContent = "Loading members...";
+
+  const {data,error} = await supabaseClient
+    .from("approved_members")
+    .select("email,status,created_at")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    membersBox.textContent = "Could not load members: " + error.message;
+    return;
+  }
+
+  membersBox.replaceChildren();
+
+  if(!data || data.length === 0){
+    membersBox.textContent = "No members found.";
+    return;
+  }
+
+  data.forEach(member => {
+    const row = document.createElement("div");
+    row.className = "member";
+
+    const info = document.createElement("div");
+    const email = document.createElement("div");
+    email.className = "email";
+    email.textContent = member.email;
+
+    const status = document.createElement("span");
+    status.className = "status";
+    status.textContent = member.status.toUpperCase();
+
+    info.append(email,status);
+
+    const actions = document.createElement("div");
+    actions.className = "actions";
+
+    if(member.email.toLowerCase() !== ADMIN_EMAIL){
+      const toggle = document.createElement("button");
+      toggle.textContent = member.status === "active" ? "Block" : "Unblock";
+      toggle.onclick = () => changeStatus(member.email,
+        member.status === "active" ? "blocked" : "active");
+
+      const remove = document.createElement("button");
+      remove.className = "remove";
+      remove.textContent = "Remove";
+      remove.onclick = () => removeMember(member.email);
+
+      actions.append(toggle,remove);
+    } else {
+      const adminTag = document.createElement("span");
+      adminTag.className = "status";
+      adminTag.textContent = "ADMIN";
+      actions.append(adminTag);
+    }
+
+    row.append(info,actions);
+    membersBox.append(row);
+  });
+}
+
+async function addMember(){
+  const input = document.getElementById("memberEmail");
+  const email = input.value.trim().toLowerCase();
+
+  if(!/^[^\s@]+@gmail\.com$/.test(email)){
+    message("Please enter a valid Gmail address.","#fca5a5");
+    return;
+  }
+
+  document.getElementById("addBtn").disabled = true;
+  message("Adding member...");
+
+  const {error} = await supabaseClient
+    .from("approved_members")
+    .insert({email:email,status:"active"});
+
+  document.getElementById("addBtn").disabled = false;
+
+  if(error){
+    message(error.code === "23505"
+      ? "This Gmail is already in the list."
+      : "Error: " + error.message,"#fca5a5");
+    return;
+  }
+
+  input.value = "";
+  message("Member successfully approved!");
+  await loadMembers();
+}
+
+async function changeStatus(email,status){
+  if(email.toLowerCase() === ADMIN_EMAIL) return;
+
+  const {error} = await supabaseClient
+    .from("approved_members")
+    .update({status})
+    .eq("email",email);
+
+  if(error){
+    message("Update failed: " + error.message,"#fca5a5");
+    return;
+  }
+
+  message("Member status updated.");
+  await loadMembers();
+}
+
+async function removeMember(email){
+  if(email.toLowerCase() === ADMIN_EMAIL) return;
+
+  if(!confirm("Remove access for " + email + "?")) return;
+
+  const {error} = await supabaseClient
+    .from("approved_members")
+    .delete()
+    .eq("email",email);
+
+  if(error){
+    message("Removal failed: " + error.message,"#fca5a5");
+    return;
+  }
+
+  message("Member removed successfully.");
+  await loadMembers();
+}
+
+async function logout(){
+  await supabaseClient.auth.signOut();
+  window.location.replace("./index.html");
+}
+
+verifyAdmin();
+</script>
 </body>
 </html>

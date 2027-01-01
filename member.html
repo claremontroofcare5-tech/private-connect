@@ -4,41 +4,67 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Private Connect | Member</title>
+<title>Private Connect · Team</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#0f172a;color:#f8fafc;font:16px Arial,sans-serif}
-header{padding:20px 6%;background:#1e293b;color:#c4b5fd;font-size:22px;font-weight:bold}
-main{max-width:900px;margin:auto;padding:24px 5%}
-section{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:22px}
-h1{margin-bottom:8px}
+header{padding:20px 5%;background:#1e293b;color:#c4b5fd;font-size:22px;font-weight:bold}
+main{max-width:1000px;margin:auto;padding:24px 5%}
+h1{margin:0 0 8px}
 p{color:#aebbd0;line-height:1.5}
-.contact{display:flex;align-items:center;gap:12px;border-bottom:1px solid #334155;padding-bottom:16px}
+nav{display:flex;gap:10px;margin:20px 0}
+button{font:inherit;padding:12px 18px;border:0;border-radius:10px;background:#334155;color:white;cursor:pointer}
+button[aria-selected="true"],.send{background:#8b5cf6}
+button:disabled{opacity:.5;cursor:not-allowed}
+section{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:20px}
+.contact{display:flex;align-items:center;gap:12px}
 .avatar{width:44px;height:44px;border-radius:50%;background:#8b5cf6;display:grid;place-items:center;font-weight:bold}
-.chat{min-height:260px;padding:24px 0;color:#aebbd0}
+.chat{min-height:240px;display:grid;place-items:center;color:#aebbd0;border-block:1px solid #334155;margin:16px 0;text-align:center}
 textarea{width:100%;min-height:80px;background:#0f172a;color:white;border:1px solid #475569;border-radius:10px;padding:12px;font:inherit}
-button{padding:12px 18px;border:0;border-radius:10px;background:#8b5cf6;color:white;font:inherit}
-button:disabled{opacity:.5}
 .actions{display:flex;gap:10px;margin-top:12px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header>Private Connect · Member</header>
+<header>Private Connect · Team</header>
 <main>
-<h1>Member Workspace</h1>
-<p>Your conversation with Admin.</p>
+<h1>Team Workspace</h1>
+<p>Work together in the team chat or message Admin directly.</p>
+
+<nav aria-label="Conversations">
+<button id="teamTab" aria-selected="true">Team Chat</button>
+<button id="adminTab" aria-selected="false">Admin</button>
+</nav>
+
 <section>
 <div class="contact">
-<div class="avatar">A</div>
-<strong>Admin</strong>
+<div class="avatar" id="avatar">T</div>
+<strong id="contactName">Team Chat</strong>
 </div>
-<div class="chat">Messages will appear here.</div>
+<div class="chat">No messages yet.</div>
 <textarea placeholder="Write a message..." disabled></textarea>
 <div class="actions">
 <button disabled>Attach file</button>
-<button disabled>Send</button>
+<button class="send" disabled>Send</button>
 </div>
+<p>Chat and file sharing are not connected yet.</p>
 </section>
 </main>
+<script>
+const teamTab = document.getElementById("teamTab");
+const adminTab = document.getElementById("adminTab");
+
+function selectChat(isAdmin){
+  teamTab.setAttribute("aria-selected", String(!isAdmin));
+  adminTab.setAttribute("aria-selected", String(isAdmin));
+  document.getElementById("contactName").textContent =
+    isAdmin ? "Admin" : "Team Chat";
+  document.getElementById("avatar").textContent =
+    isAdmin ? "A" : "T";
+}
+
+teamTab.onclick = () => selectChat(false);
+adminTab.onclick = () => selectChat(true);
+</script>
 </body>
 </html>
